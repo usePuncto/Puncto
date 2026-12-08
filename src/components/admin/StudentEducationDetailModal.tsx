@@ -41,14 +41,17 @@ export function StudentEducationDetailModal({
   customer,
   businessId,
   onClose,
+  hideBilling = false,
 }: {
   customer: Customer;
   businessId: string;
   onClose: () => void;
+  /** Professores: ocultar mensalidades e cobranças. */
+  hideBilling?: boolean;
 }) {
   const { business } = useBusiness();
   const { data, isLoading, error } = useCustomerEducationOverview(businessId, customer.id);
-  const { data: tuitionTypes = [] } = useTuitionTypes(businessId, true);
+  const { data: tuitionTypes = [] } = useTuitionTypes(businessId, !hideBilling);
 
   const tuitionTypeName = useMemo(() => {
     if (!customer.tuitionTypeId) return null;
@@ -116,9 +119,14 @@ export function StudentEducationDetailModal({
             <h2 className="text-lg font-semibold text-neutral-900">
               {customer.firstName} {customer.lastName}
             </h2>
-            <p className="text-sm text-neutral-500">Turmas e mensalidade</p>
+            <p className="text-sm text-neutral-500">
+              {hideBilling ? 'Turmas e dados do aluno' : 'Turmas e mensalidade'}
+            </p>
             {customer.cpf && (
               <p className="text-sm text-neutral-500 mt-0.5">CPF: {formatCpfInput(customer.cpf)}</p>
+            )}
+            {customer.profession && (
+              <p className="text-sm text-neutral-500 mt-0.5">Profissão: {customer.profession}</p>
             )}
             {customer.modality && (
               <span
@@ -168,134 +176,138 @@ export function StudentEducationDetailModal({
                 )}
               </section>
 
-              <section>
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
-                  Tipo de mensalidade
-                </h3>
-                <p className="mt-1 text-xs text-neutral-500">
-                  Catálogo em Pagamentos → Tipos de mensalidade; aqui você escolhe qual plano vale para este aluno
-                  no cadastro.
-                </p>
-                <p className="mt-2 text-sm text-neutral-800">
-                  {tuitionTypeName ? (
-                    <span className="font-medium">{tuitionTypeName}</span>
-                  ) : (
-                    <span className="text-neutral-500">Nenhum tipo atribuído a este aluno.</span>
-                  )}
-                </p>
-              </section>
+              {!hideBilling && (
+                <>
+                  <section>
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                      Tipo de mensalidade
+                    </h3>
+                    <p className="mt-1 text-xs text-neutral-500">
+                      Catálogo em Pagamentos → Tipos de mensalidade; aqui você escolhe qual plano vale para este aluno
+                      no cadastro.
+                    </p>
+                    <p className="mt-2 text-sm text-neutral-800">
+                      {tuitionTypeName ? (
+                        <span className="font-medium">{tuitionTypeName}</span>
+                      ) : (
+                        <span className="text-neutral-500">Nenhum tipo atribuído a este aluno.</span>
+                      )}
+                    </p>
+                  </section>
 
-              <section>
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
-                  Cobrança recorrente (Stripe)
-                </h3>
-                <p className="mt-1 text-xs text-neutral-500">
-                  Contrato de mensalidade com cobrança automática na Stripe. É outro registro além do tipo escolhido
-                  acima.
-                </p>
-                {!data?.subscriptions?.length ? (
-                  <p className="mt-2 text-sm text-neutral-600">
-                    Nenhuma assinatura na Stripe ainda. Se o tipo acima estiver definido, com valor sugerido no tipo
-                    (Pagamentos) e e-mail no cadastro, ao salvar o aluno a cobrança é preparada para o portal; após o
-                    1º pagamento do aluno, o status aparece aqui.
-                  </p>
-                ) : (
-                  <div className="mt-2 space-y-2">
-                    {data.subscriptions.map((sub) => (
-                      <SubscriptionRow key={sub.id} sub={sub} />
-                    ))}
-                  </div>
-                )}
-                {!hasStripe && (
-                  <p className="mt-2 text-xs text-amber-800">
-                    Conecte o Stripe na área de Pagamentos para que assinaturas e cobranças deste aluno possam ser
-                    registradas.
-                  </p>
-                )}
-              </section>
-
-              <section>
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
-                  Pagamentos da mensalidade
-                </h3>
-                <p className="mt-1 text-xs text-neutral-500">
-                  Registros vinculados à assinatura ou com descrição de mensalidade.
-                </p>
-                <div className="mt-3 space-y-3">
-                  <div>
-                    <p className="text-xs font-medium text-emerald-800">Pagos</p>
-                    {tuitionPayments.paid.length === 0 ? (
-                      <p className="text-sm text-neutral-500 mt-1">Nenhum ainda.</p>
+                  <section>
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                      Cobrança recorrente (Stripe)
+                    </h3>
+                    <p className="mt-1 text-xs text-neutral-500">
+                      Contrato de mensalidade com cobrança automática na Stripe. É outro registro além do tipo escolhido
+                      acima.
+                    </p>
+                    {!data?.subscriptions?.length ? (
+                      <p className="mt-2 text-sm text-neutral-600">
+                        Nenhuma assinatura na Stripe ainda. Se o tipo acima estiver definido, com valor sugerido no tipo
+                        (Pagamentos) e e-mail no cadastro, ao salvar o aluno a cobrança é preparada para o portal; após o
+                        1º pagamento do aluno, o status aparece aqui.
+                      </p>
                     ) : (
-                      <ul className="mt-1 space-y-1 text-sm">
-                        {tuitionPayments.paid.map((p) => (
-                          <li key={p.id} className="flex justify-between gap-2 text-neutral-800">
-                            <span>
-                              {formatBrl(p.amount, p.currency)} —{' '}
-                              {p.succeededAt
-                                ? format(toDate(p.succeededAt) ?? new Date(), 'dd/MM/yyyy', { locale: ptBR })
-                                : '—'}
-                            </span>
-                          </li>
+                      <div className="mt-2 space-y-2">
+                        {data.subscriptions.map((sub) => (
+                          <SubscriptionRow key={sub.id} sub={sub} />
                         ))}
-                      </ul>
+                      </div>
                     )}
-                  </div>
-                  <div>
-                    <p className="text-xs font-medium text-red-800">Falhas / não concluídos</p>
-                    {tuitionPayments.failed.length === 0 && tuitionPayments.other.length === 0 ? (
-                      <p className="text-sm text-neutral-500 mt-1">Nenhum.</p>
-                    ) : (
-                      <ul className="mt-1 space-y-1 text-sm">
-                        {[...tuitionPayments.failed, ...tuitionPayments.other].map((p) => (
-                          <li key={p.id} className="flex justify-between gap-2 text-neutral-800">
-                            <span>
-                              {formatBrl(p.amount, p.currency)} — {p.status}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                  <div>
-                    <p className="text-xs font-medium text-neutral-700">Situação da cobrança</p>
-                    {primarySub?.status === 'incomplete' && (
-                      <p className="text-sm text-amber-800 mt-1">
-                        Primeiro pagamento ainda não concluído pelo aluno (portal Financeiro).
+                    {!hasStripe && (
+                      <p className="mt-2 text-xs text-amber-800">
+                        Conecte o Stripe na área de Pagamentos para que assinaturas e cobranças deste aluno possam ser
+                        registradas.
                       </p>
                     )}
-                    {primarySub?.status === 'past_due' && (
-                      <p className="text-sm text-red-800 mt-1">Assinatura em atraso — cobrança não foi paga a tempo.</p>
-                    )}
-                    {primarySub?.status === 'active' && (
-                      <p className="text-sm text-emerald-800 mt-1">Assinatura ativa.</p>
-                    )}
-                  </div>
-                </div>
-              </section>
+                  </section>
 
-              <section>
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
-                  Próximas cobranças (previsão)
-                </h3>
-                <p className="mt-1 text-xs text-neutral-500">
-                  A partir do fim do período atual na Stripe; valores podem mudar se o plano for alterado.
-                </p>
-                {futureSchedule.length === 0 ? (
-                  <p className="mt-2 text-sm text-neutral-600">
-                    Sem previsão (assinatura inexistente ou sem data de período).
-                  </p>
-                ) : (
-                  <ul className="mt-2 space-y-1 text-sm text-neutral-800">
-                    {futureSchedule.map((row, i) => (
-                      <li key={i} className="flex justify-between">
-                        <span>{row.kind === 'next' ? 'Próximo vencimento' : `+${i} mês(es)`}</span>
-                        <span className="tabular-nums">{row.label}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
+                  <section>
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                      Pagamentos da mensalidade
+                    </h3>
+                    <p className="mt-1 text-xs text-neutral-500">
+                      Registros vinculados à assinatura ou com descrição de mensalidade.
+                    </p>
+                    <div className="mt-3 space-y-3">
+                      <div>
+                        <p className="text-xs font-medium text-emerald-800">Pagos</p>
+                        {tuitionPayments.paid.length === 0 ? (
+                          <p className="text-sm text-neutral-500 mt-1">Nenhum ainda.</p>
+                        ) : (
+                          <ul className="mt-1 space-y-1 text-sm">
+                            {tuitionPayments.paid.map((p) => (
+                              <li key={p.id} className="flex justify-between gap-2 text-neutral-800">
+                                <span>
+                                  {formatBrl(p.amount, p.currency)} —{' '}
+                                  {p.succeededAt
+                                    ? format(toDate(p.succeededAt) ?? new Date(), 'dd/MM/yyyy', { locale: ptBR })
+                                    : '—'}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                      <div>
+                        <p className="text-xs font-medium text-red-800">Falhas / não concluídos</p>
+                        {tuitionPayments.failed.length === 0 && tuitionPayments.other.length === 0 ? (
+                          <p className="text-sm text-neutral-500 mt-1">Nenhum.</p>
+                        ) : (
+                          <ul className="mt-1 space-y-1 text-sm">
+                            {[...tuitionPayments.failed, ...tuitionPayments.other].map((p) => (
+                              <li key={p.id} className="flex justify-between gap-2 text-neutral-800">
+                                <span>
+                                  {formatBrl(p.amount, p.currency)} — {p.status}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                      <div>
+                        <p className="text-xs font-medium text-neutral-700">Situação da cobrança</p>
+                        {primarySub?.status === 'incomplete' && (
+                          <p className="text-sm text-amber-800 mt-1">
+                            Primeiro pagamento ainda não concluído pelo aluno (portal Financeiro).
+                          </p>
+                        )}
+                        {primarySub?.status === 'past_due' && (
+                          <p className="text-sm text-red-800 mt-1">Assinatura em atraso — cobrança não foi paga a tempo.</p>
+                        )}
+                        {primarySub?.status === 'active' && (
+                          <p className="text-sm text-emerald-800 mt-1">Assinatura ativa.</p>
+                        )}
+                      </div>
+                    </div>
+                  </section>
+
+                  <section>
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                      Próximas cobranças (previsão)
+                    </h3>
+                    <p className="mt-1 text-xs text-neutral-500">
+                      A partir do fim do período atual na Stripe; valores podem mudar se o plano for alterado.
+                    </p>
+                    {futureSchedule.length === 0 ? (
+                      <p className="mt-2 text-sm text-neutral-600">
+                        Sem previsão (assinatura inexistente ou sem data de período).
+                      </p>
+                    ) : (
+                      <ul className="mt-2 space-y-1 text-sm text-neutral-800">
+                        {futureSchedule.map((row, i) => (
+                          <li key={i} className="flex justify-between">
+                            <span>{row.kind === 'next' ? 'Próximo vencimento' : `+${i} mês(es)`}</span>
+                            <span className="tabular-nums">{row.label}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+                </>
+              )}
             </>
           )}
         </div>

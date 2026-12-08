@@ -588,6 +588,8 @@ interface CustomerDetailModalProps {
   isClinic?: boolean;
   /** Educação: textos no singular (aluno) no histórico e mensagens. */
   isEducation?: boolean;
+  /** Professores: ocultar mensalidades, tipo de mensalidade e totais financeiros. */
+  hideBilling?: boolean;
 }
 
 export function CustomerDetailModal({
@@ -596,6 +598,7 @@ export function CustomerDetailModal({
   onClose,
   isClinic = false,
   isEducation = false,
+  hideBilling = false,
 }: CustomerDetailModalProps) {
   const personLabelSingular = isClinic ? 'paciente' : isEducation ? 'aluno' : 'cliente';
   const { user, firebaseUser } = useAuth();
@@ -603,7 +606,10 @@ export function CustomerDetailModal({
   const queryClient = useQueryClient();
   const { data: allBookings = [] } = useBookings(businessId);
   const updateCustomer = useUpdateCustomer(businessId);
-  const { data: tuitionTypes = [] } = useTuitionTypes(businessId, Boolean(isEducation));
+  const { data: tuitionTypes = [] } = useTuitionTypes(
+    businessId,
+    Boolean(isEducation) && !hideBilling,
+  );
   const { data: anamnesisForms = [] } = useAnamnesisForms(businessId);
   const { data: anamnesisResponses = [], isLoading: loadingResponses } = useAnamnesisResponsesForPatient(
     businessId,
@@ -623,6 +629,7 @@ export function CustomerDetailModal({
     email: customer.email || '',
     cpf: formatCpfInput(customer.cpf || ''),
     birthDate: customer.birthDate || '',
+    profession: customer.profession || '',
     notes: customer.notes || '',
     tuitionTypeId: customer.tuitionTypeId || '',
     modality: (customer.modality || '') as '' | StudentModality,
@@ -642,6 +649,7 @@ export function CustomerDetailModal({
       email: customer.email || '',
       cpf: formatCpfInput(customer.cpf || ''),
       birthDate: customer.birthDate || '',
+      profession: customer.profession || '',
       notes: customer.notes || '',
       tuitionTypeId: customer.tuitionTypeId || '',
       modality: (customer.modality || '') as '' | StudentModality,
@@ -661,6 +669,7 @@ export function CustomerDetailModal({
     customer.email,
     customer.cpf,
     customer.birthDate,
+    customer.profession,
     customer.notes,
     customer.tuitionTypeId,
     customer.modality,
@@ -709,6 +718,7 @@ export function CustomerDetailModal({
           cpf: formData.cpf.trim() || undefined,
           notes: formData.notes.trim() || undefined,
           birthDate: formData.birthDate || undefined,
+          profession: formData.profession.trim() || '',
           address: {
             street: formData.address.street.trim(),
             complement: formData.address.complement.trim(),
@@ -716,12 +726,20 @@ export function CustomerDetailModal({
             city: formData.address.city.trim(),
             state: formData.address.state.trim(),
           },
-          ...(isEducation ? { tuitionTypeId: formData.tuitionTypeId.trim() } : {}),
+          ...(isEducation && !hideBilling
+            ? { tuitionTypeId: formData.tuitionTypeId.trim() }
+            : {}),
           ...(isEducation ? { modality: formData.modality || undefined } : {}),
         },
       });
 
-      if (isEducation && formData.tuitionTypeId.trim() && formData.email.trim() && firebaseUser) {
+      if (
+        isEducation &&
+        !hideBilling &&
+        formData.tuitionTypeId.trim() &&
+        formData.email.trim() &&
+        firebaseUser
+      ) {
         const tuitionResult = await ensureStudentTuitionSubscription(() => firebaseUser.getIdToken(), {
           businessId,
           customerId: customer.id,
@@ -820,7 +838,7 @@ export function CustomerDetailModal({
                 Prontuário ({anamnesisResponses.length})
               </button>
             )}
-            {isEducation && (
+            {isEducation && !hideBilling && (
               <button
                 type="button"
                 onClick={() => setActiveTab('mensalidades')}
@@ -902,6 +920,16 @@ export function CustomerDetailModal({
                   value={formData.birthDate}
                   onChange={(e) => setFormData({ ...formData, birthDate: e.target.value })}
                   className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-neutral-700 mb-1">Profissão</label>
+                <input
+                  type="text"
+                  value={formData.profession}
+                  onChange={(e) => setFormData({ ...formData, profession: e.target.value })}
+                  className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
+                  placeholder="Ex.: Engenheiro, estudante, autônomo..."
                 />
               </div>
               <div>
@@ -1018,6 +1046,7 @@ export function CustomerDetailModal({
                     ))}
                   </select>
                 </div>
+                {!hideBilling && (
                 <div>
                   <label className="block text-sm font-medium text-neutral-700 mb-1">Tipo de mensalidade</label>
                   <select
@@ -1037,11 +1066,14 @@ export function CustomerDetailModal({
                     no portal para ele pagar e ativar a recorrência. Tipos em Pagamentos.
                   </p>
                 </div>
+                )}
                 </>
               )}
               <div className="flex items-center gap-4 text-sm text-neutral-600">
                 <span>Agendamentos: {customer.totalBookings}</span>
-                <span>Total gasto: {money(customer.totalSpent || 0)}</span>
+                {!hideBilling && (
+                  <span>Total gasto: {money(customer.totalSpent || 0)}</span>
+                )}
               </div>
               {error && <p className="text-sm text-red-600">{error}</p>}
               <div className="flex gap-2">
@@ -1121,7 +1153,7 @@ export function CustomerDetailModal({
             </div>
           )}
 
-          {activeTab === 'mensalidades' && isEducation && (
+          {activeTab === 'mensalidades' && isEducation && !hideBilling && (
             <CustomerMensalidadesTab businessId={businessId} customerId={customer.id} />
           )}
         </div>

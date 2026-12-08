@@ -76,6 +76,7 @@ export function useCreateCustomer(businessId: string) {
       email?: string;
       cpf?: string;
       birthDate?: string;
+      profession?: string;
       notes?: string;
       tuitionTypeId?: string;
       isExperimentalStudent?: boolean;
@@ -104,6 +105,9 @@ export function useCreateCustomer(businessId: string) {
         totalSpent: 0,
         consentGiven: true,
         notes: customerData.notes?.trim() || '',
+        ...(customerData.profession?.trim()
+          ? { profession: customerData.profession.trim() }
+          : {}),
         ...(customerData.tuitionTypeId ? { tuitionTypeId: customerData.tuitionTypeId } : {}),
         ...(customerData.isExperimentalStudent ? { isExperimentalStudent: true } : {}),
         ...(customerData.modality ? { modality: customerData.modality } : {}),
@@ -151,6 +155,10 @@ export function useUpdateCustomer(businessId: string) {
 
       if ('modality' in sanitizedUpdates && !sanitizedUpdates.modality) {
         sanitizedUpdates.modality = deleteField();
+      }
+
+      if ('profession' in sanitizedUpdates && sanitizedUpdates.profession === '') {
+        sanitizedUpdates.profession = deleteField();
       }
 
       await updateDoc(customerRef, {

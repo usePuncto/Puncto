@@ -75,6 +75,30 @@ service cloud.firestore {
               get(/databases/$(database)/documents/businesses/$(businessId)/staff/$(request.auth.uid)).data.permissions[permission] == true);
     }
 
+    function isEducationBusiness(businessId) {
+      return get(/databases/$(database)/documents/businesses/$(businessId)).data.industry == 'education';
+    }
+
+    // Professor vinculado via custom claim ou documento staff
+    function teacherProfessionalId(businessId) {
+      return request.auth.token.professionalId is string &&
+             request.auth.token.professionalId.size() > 0
+        ? request.auth.token.professionalId
+        : (
+            exists(/databases/$(database)/documents/businesses/$(businessId)/staff/$(request.auth.uid)) &&
+            get(/databases/$(database)/documents/businesses/$(businessId)/staff/$(request.auth.uid)).data.professionalId is string
+              ? get(/databases/$(database)/documents/businesses/$(businessId)/staff/$(request.auth.uid)).data.professionalId
+              : null
+          );
+    }
+
+    function canTeacherManageOwnTurma(businessId) {
+      return isEducationBusiness(businessId) &&
+             isBusinessStaff(businessId) &&
+             teacherProfessionalId(businessId) is string &&
+             teacherProfessionalId(businessId).size() > 0;
+    }
+
     // Public guest booking create — constrained schema (anti spam / mass assignment)
     function isValidGuestBookingCreate(businessId) {
       let d = request.resource.data;
@@ -217,15 +241,27 @@ service cloud.firestore {
         allow read: if isStudentOfBusiness(businessId) &&
                       request.auth.token.studentCustomerId == customerId;
 
-        // Staff with permission can write
-        allow write: if isBusinessOwner(businessId) ||
-                       hasPermission(businessId, 'manageBookings') ||
-                       isPlatformAdmin();
+        // Cadastro: dono/gestor, professor de education (aluno regular) ou piloto experimental
+        allow create: if isBusinessOwner(businessId) ||
+                        hasPermission(businessId, 'manageBookings') ||
+                        isPlatformAdmin() ||
+                        (canTeacherManageOwnTurma(businessId) &&
+                         request.resource.data.businessId == businessId) ||
+                        (teachersCanScheduleExperimentalLessons(businessId) &&
+                         request.resource.data.businessId == businessId &&
+                         request.resource.data.isExperimentalStudent == true);
 
-        // Pilot teachers: create experimental visitors only (no convert / enroll)
-        allow create: if teachersCanScheduleExperimentalLessons(businessId) &&
-                        request.resource.data.businessId == businessId &&
-                        request.resource.data.isExperimentalStudent == true;
+        // Professor: converter aluno experimental → fixo (remove isExperimentalStudent)
+        allow update: if isBusinessOwner(businessId) ||
+                        hasPermission(businessId, 'manageBookings') ||
+                        isPlatformAdmin() ||
+                        (canTeacherManageOwnTurma(businessId) &&
+                         resource.data.isExperimentalStudent == true &&
+                         !('isExperimentalStudent' in request.resource.data));
+
+        allow delete: if isBusinessOwner(businessId) ||
+                        hasPermission(businessId, 'manageBookings') ||
+                        isPlatformAdmin();
       }
 
       // Educação: turmas e vínculo com alunos (customer IDs)
@@ -234,9 +270,27 @@ service cloud.firestore {
         allow read: if isStudentOfBusiness(businessId) &&
                       resource.data.studentIds != null &&
                       request.auth.token.studentCustomerId in resource.data.studentIds;
-        allow write: if isBusinessOwner(businessId) ||
-                       hasPermission(businessId, 'manageBookings') ||
-                       isPlatformAdmin();
+        allow create: if isBusinessOwner(businessId) ||
+                        hasPermission(businessId, 'manageBookings') ||
+                        isPlatformAdmin() ||
+                        (canTeacherManageOwnTurma(businessId) &&
+                         request.resource.data.businessId == businessId &&
+                         request.resource.data.professionalId == teacherProfessionalId(businessId));
+        allow update: if isBusinessOwner(businessId) ||
+                        hasPermission(businessId, 'manageBookings') ||
+                        isPlatformAdmin() ||
+                        (canTeacherManageOwnTurma(businessId) &&
+                         resource.data.professionalId == teacherProfessionalId(businessId) &&
+                         request.resource.data.professionalId == teacherProfessionalId(businessId)) ||
+                        // Converter experimental → fixo: matricular aluno em turmas da escola
+                        (canTeacherManageOwnTurma(businessId) &&
+                         request.resource.data.diff(resource.data).affectedKeys()
+                           .hasOnly(['studentIds', 'updatedAt']));
+        allow delete: if isBusinessOwner(businessId) ||
+                        hasPermission(businessId, 'manageBookings') ||
+                        isPlatformAdmin() ||
+                        (canTeacherManageOwnTurma(businessId) &&
+                         resource.data.professionalId == teacherProfessionalId(businessId));
       }
 
       // Educação: aulas experimentais (aluno visitante em turma/data específica)

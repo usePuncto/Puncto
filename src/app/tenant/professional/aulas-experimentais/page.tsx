@@ -25,5 +25,5 @@ export default function ProfessionalExperimentalLessonsPage() {
     );
   }
 
-  return <ExperimentalLessonsManager allowConvert={false} />;
+  return <ExperimentalLessonsManager allowConvert hideConvertBilling />;
 }

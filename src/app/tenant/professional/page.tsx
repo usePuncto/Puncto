@@ -107,17 +107,6 @@ export default function ProfessionalDashboardPage() {
         ) : (
           <TurmaScheduleMonthCalendar turmas={teacherTurmas} showTurmaFilter={teacherTurmas.length > 1} />
         )}
-
-        {business?.id && user?.id && (
-          <div className="mt-6">
-            <NotificationsPreview
-              businessId={business.id}
-              recipientUserId={user.id}
-              href="/tenant/professional/notifications"
-              limit={5}
-            />
-          </div>
-        )}
       </div>
     );
   }

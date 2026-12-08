@@ -2,7 +2,7 @@ import { db } from '@/lib/firebaseAdmin';
 import { Timestamp } from 'firebase-admin/firestore';
 import { startOfDay as billingStartOfDay, TUITION_DUE_REMINDER_DAYS } from '@/lib/manualTuition/billingDates';
 import { ensureManualTuitionInstallments } from '@/lib/server/manualTuitionInstallments';
-import { getStaffNotificationRecipientUserIds } from '@/lib/server/staffNotificationRecipients';
+import { getOwnerManagerNotificationRecipientUserIds } from '@/lib/server/staffNotificationRecipients';
 import type { BookingNotificationEventType } from '@/types/notifications';
 
 type TuitionNotificationEvent = 'tuition.due_soon' | 'tuition.overdue';
@@ -44,7 +44,8 @@ export async function syncManualTuitionDueNotifications(businessId: string): Pro
     .where('status', 'in', ['pending', 'overdue'])
     .get();
 
-  const recipientUserIds = await getStaffNotificationRecipientUserIds(businessId);
+  // Mensalidades: apenas proprietários e gerentes (não professores/profissionais).
+  const recipientUserIds = await getOwnerManagerNotificationRecipientUserIds(businessId);
   let updatedOverdue = 0;
   let notificationsCreated = 0;
 

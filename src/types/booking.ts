@@ -86,6 +86,8 @@ export interface Customer {
   cpf?: string;
   /** yyyy-MM-dd */
   birthDate?: string;
+  /** Profissão do aluno/cliente */
+  profession?: string;
   totalBookings: number;
   totalSpent: number;
   lastBookingAt?: Timestamp | Date;

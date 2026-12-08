@@ -9,6 +9,21 @@ export type BookingNotificationEventType =
   | 'tuition.due_today'
   | 'tuition.overdue';
 
+/** Agendamentos e remarcações (portal do professor / prévia operacional). */
+export const SCHEDULING_NOTIFICATION_EVENT_TYPES: BookingNotificationEventType[] = [
+  'booking.created',
+  'booking.confirmed',
+  'booking.completed',
+  'lesson_reschedule.pending',
+];
+
+/** Mensalidades — apenas gerentes e proprietários. */
+export const TUITION_NOTIFICATION_EVENT_TYPES: BookingNotificationEventType[] = [
+  'tuition.due_soon',
+  'tuition.due_today',
+  'tuition.overdue',
+];
+
 export interface BookingNotification {
   id: string;
   businessId: string;

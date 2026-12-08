@@ -3,18 +3,26 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useUnreadNotificationsCount } from '@/lib/queries/notifications';
+import type { BookingNotificationEventType } from '@/types/notifications';
 
 export function NotificationsBell({
   businessId,
   recipientUserId,
   href,
+  includeEventTypes,
+  excludeEventTypes,
 }: {
   businessId: string;
   recipientUserId: string;
   href: string;
+  includeEventTypes?: BookingNotificationEventType[];
+  excludeEventTypes?: BookingNotificationEventType[];
 }) {
   const t = useTranslations('notifications');
-  const { data: unreadCount = 0 } = useUnreadNotificationsCount(businessId, recipientUserId);
+  const { data: unreadCount = 0 } = useUnreadNotificationsCount(businessId, recipientUserId, {
+    includeEventTypes,
+    excludeEventTypes,
+  });
 
   return (
     <Link

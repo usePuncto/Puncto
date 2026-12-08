@@ -1,11 +1,10 @@
 import { db } from '@/lib/firebaseAdmin';
 
 /**
- * Utilizadores a notificar por novo agendamento / reposição (donos, gestores, staff ligado ao profissional, createdBy).
+ * Donos e gestores (e createdBy). Usado para avisos financeiros como mensalidades.
  */
-export async function getStaffNotificationRecipientUserIds(
+export async function getOwnerManagerNotificationRecipientUserIds(
   businessId: string,
-  professionalId?: string,
 ): Promise<string[]> {
   const staffRef = db.collection('businesses').doc(businessId).collection('staff');
 
@@ -15,6 +14,20 @@ export async function getStaffNotificationRecipientUserIds(
   ]);
 
   const adminUserIds = adminSnap.docs.map((d) => d.id);
+  const createdByUserId = (businessDoc.data() as { createdBy?: string } | undefined)?.createdBy;
+
+  return Array.from(new Set([...(createdByUserId ? [createdByUserId] : []), ...adminUserIds]));
+}
+
+/**
+ * Utilizadores a notificar por novo agendamento / reposição (donos, gestores, staff ligado ao profissional, createdBy).
+ */
+export async function getStaffNotificationRecipientUserIds(
+  businessId: string,
+  professionalId?: string,
+): Promise<string[]> {
+  const staffRef = db.collection('businesses').doc(businessId).collection('staff');
+  const adminUserIds = await getOwnerManagerNotificationRecipientUserIds(businessId);
 
   let professionalUserIds: string[] = [];
   if (professionalId) {
@@ -29,10 +42,5 @@ export async function getStaffNotificationRecipientUserIds(
     }
   }
 
-  const businessData = businessDoc.data() as { createdBy?: string } | undefined;
-  const createdByUserId = businessData?.createdBy;
-
-  return Array.from(
-    new Set([...(createdByUserId ? [createdByUserId] : []), ...adminUserIds, ...professionalUserIds]),
-  );
+  return Array.from(new Set([...adminUserIds, ...professionalUserIds]));
 }

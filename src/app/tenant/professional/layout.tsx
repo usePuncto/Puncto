@@ -11,6 +11,7 @@ import { getBusinessRole } from '@/lib/permissions';
 import { teachersCanScheduleExperimentalLessons } from '@/lib/features/teacherExperimentalLessons';
 import { hasModuleAccess } from '@/lib/features/moduleAccess';
 import { NotificationsBell } from '@/components/notifications/NotificationsBell';
+import { TUITION_NOTIFICATION_EVENT_TYPES } from '@/types/notifications';
 
 function ProfessionalLayoutInner({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -24,6 +25,7 @@ function ProfessionalLayoutInner({ children }: { children: ReactNode }) {
   const isEducation = business?.industry === 'education';
   const showExperimentalLessons = teachersCanScheduleExperimentalLessons(business);
   const showTimeClock = business ? hasModuleAccess(business, 'ponto_eletronico') : false;
+  const hideTuitionNotifications = isEducation && isProfessional;
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
 
   useEffect(() => {
@@ -36,6 +38,7 @@ function ProfessionalLayoutInner({ children }: { children: ReactNode }) {
 
   const navItems = isEducation
     ? [
+        { href: '/tenant/professional/dashboard', label: 'Dashboard', icon: '📊' },
         { href: '/tenant/professional', label: 'Calendário', icon: '📅' },
         { href: '/tenant/professional/attendance', label: 'Lista de chamada', icon: '📝' },
         { href: '/tenant/professional/turmas', label: 'Minhas turmas', icon: '🎓' },
@@ -80,6 +83,9 @@ function ProfessionalLayoutInner({ children }: { children: ReactNode }) {
                 businessId={business.id}
                 recipientUserId={user.id}
                 href="/tenant/professional/notifications"
+                excludeEventTypes={
+                  hideTuitionNotifications ? TUITION_NOTIFICATION_EVENT_TYPES : undefined
+                }
               />
             )}
             <button
@@ -181,6 +187,9 @@ function ProfessionalLayoutInner({ children }: { children: ReactNode }) {
                 businessId={business.id}
                 recipientUserId={user.id}
                 href="/tenant/professional/notifications"
+                excludeEventTypes={
+                  hideTuitionNotifications ? TUITION_NOTIFICATION_EVENT_TYPES : undefined
+                }
               />
             )}
           </div>

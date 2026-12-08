@@ -44,21 +44,28 @@ const emptyForm = {
 };
 
 type ExperimentalLessonsManagerProps = {
-  /** Admin can convert visitors into enrolled students; teachers schedule only. */
+  /** Permite converter visitante em aluno fixo. */
   allowConvert?: boolean;
+  /** Professores: oculta tipo de mensalidade na conversão. */
+  hideConvertBilling?: boolean;
 };
 
 export function ExperimentalLessonsManager({
   allowConvert = true,
+  hideConvertBilling = false,
 }: ExperimentalLessonsManagerProps) {
   const { business } = useBusiness();
   const { firebaseUser } = useAuth();
   const isEducation = business?.industry === 'education';
+  const showConvertBilling = allowConvert && !hideConvertBilling;
 
   const { data: lessons = [], isLoading: lessonsLoading } = useExperimentalLessons(business?.id ?? '');
   const { data: turmas = [] } = useTurmas(business?.id ?? '');
   const { data: customers = [] } = useCustomers(business?.id ?? '');
-  const { data: tuitionTypes = [] } = useTuitionTypes(business?.id ?? '', isEducation && allowConvert);
+  const { data: tuitionTypes = [] } = useTuitionTypes(
+    business?.id ?? '',
+    isEducation && showConvertBilling,
+  );
   const createCustomer = useCreateCustomer(business?.id ?? '');
   const createLesson = useCreateExperimentalLesson(business?.id ?? '');
   const updateLesson = useUpdateExperimentalLesson(business?.id ?? '');
@@ -203,7 +210,7 @@ export function ExperimentalLessonsManager({
     ];
     setConvertingStudent(student);
     setConvertTurmaIds(turmaIdsFromLessons);
-    setConvertTuitionTypeId(student.tuitionTypeId || '');
+    setConvertTuitionTypeId(hideConvertBilling ? '' : student.tuitionTypeId || '');
     setConvertError(null);
   };
 
@@ -236,6 +243,7 @@ export function ExperimentalLessonsManager({
       });
 
       if (
+        showConvertBilling &&
         convertTuitionTypeId &&
         convertingStudent.email?.trim() &&
         firebaseUser
@@ -621,24 +629,28 @@ export function ExperimentalLessonsManager({
                   )}
                 </div>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-1">Tipo de mensalidade</label>
-                <select
-                  value={convertTuitionTypeId}
-                  onChange={(e) => setConvertTuitionTypeId(e.target.value)}
-                  className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-                >
-                  <option value="">Nenhum</option>
-                  {tuitionTypes.map((tt) => (
-                    <option key={tt.id} value={tt.id}>
-                      {tt.name}
-                    </option>
-                  ))}
-                </select>
-                <p className="mt-1 text-xs text-neutral-500">
-                  Opcional. Com e-mail do aluno, a mensalidade pode ser preparada no portal do aluno.
-                </p>
-              </div>
+              {showConvertBilling && (
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 mb-1">
+                    Tipo de mensalidade
+                  </label>
+                  <select
+                    value={convertTuitionTypeId}
+                    onChange={(e) => setConvertTuitionTypeId(e.target.value)}
+                    className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
+                  >
+                    <option value="">Nenhum</option>
+                    {tuitionTypes.map((tt) => (
+                      <option key={tt.id} value={tt.id}>
+                        {tt.name}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="mt-1 text-xs text-neutral-500">
+                    Opcional. Com e-mail do aluno, a mensalidade pode ser preparada no portal do aluno.
+                  </p>
+                </div>
+              )}
               {convertError && <p className="text-sm text-red-600">{convertError}</p>}
             </div>
             <div className="mt-6 flex justify-end gap-2">

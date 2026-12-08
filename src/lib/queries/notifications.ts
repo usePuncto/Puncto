@@ -36,11 +36,35 @@ function normalizeNotification(data: any, id: string): BookingNotification {
   };
 }
 
+function matchesEventTypeFilters(
+  eventType: BookingNotificationEventType,
+  options?: {
+    includeEventTypes?: BookingNotificationEventType[];
+    excludeEventTypes?: BookingNotificationEventType[];
+  },
+) {
+  if (options?.includeEventTypes?.length && !options.includeEventTypes.includes(eventType)) {
+    return false;
+  }
+  if (options?.excludeEventTypes?.length && options.excludeEventTypes.includes(eventType)) {
+    return false;
+  }
+  return true;
+}
+
 export function useNotifications(
   businessId: string,
   recipientUserId: string,
-  options?: { limit?: number; onlyUnread?: boolean }
+  options?: {
+    limit?: number;
+    onlyUnread?: boolean;
+    includeEventTypes?: BookingNotificationEventType[];
+    excludeEventTypes?: BookingNotificationEventType[];
+  }
 ) {
+  const includeKey = options?.includeEventTypes?.slice().sort().join(',') || null;
+  const excludeKey = options?.excludeEventTypes?.slice().sort().join(',') || null;
+
   return useQuery({
     queryKey: [
       'notifications',
@@ -48,6 +72,8 @@ export function useNotifications(
       recipientUserId,
       options?.onlyUnread ? 'unread' : 'all',
       options?.limit ?? null,
+      includeKey,
+      excludeKey,
     ],
     queryFn: async () => {
       const notificationsRef = collection(db, 'businesses', businessId, 'notifications');
@@ -64,6 +90,8 @@ export function useNotifications(
 
       const snapshot = await getDocs(q);
       let items = snapshot.docs.map((d) => normalizeNotification(d.data(), d.id));
+
+      items = items.filter((item) => matchesEventTypeFilters(item.eventType, options));
 
       // Sort by createdAt desc in memory
       items.sort((a, b) => {
@@ -82,9 +110,19 @@ export function useNotifications(
   });
 }
 
-export function useUnreadNotificationsCount(businessId: string, recipientUserId: string) {
+export function useUnreadNotificationsCount(
+  businessId: string,
+  recipientUserId: string,
+  options?: {
+    includeEventTypes?: BookingNotificationEventType[];
+    excludeEventTypes?: BookingNotificationEventType[];
+  },
+) {
+  const includeKey = options?.includeEventTypes?.slice().sort().join(',') || null;
+  const excludeKey = options?.excludeEventTypes?.slice().sort().join(',') || null;
+
   return useQuery({
-    queryKey: ['notifications_unread_count', businessId, recipientUserId],
+    queryKey: ['notifications_unread_count', businessId, recipientUserId, includeKey, excludeKey],
     queryFn: async () => {
       const notificationsRef = collection(db, 'businesses', businessId, 'notifications');
       const q = query(
@@ -94,7 +132,16 @@ export function useUnreadNotificationsCount(businessId: string, recipientUserId:
       );
 
       const snapshot = await getDocs(q);
-      return snapshot.size;
+      if (!options?.includeEventTypes?.length && !options?.excludeEventTypes?.length) {
+        return snapshot.size;
+      }
+
+      return snapshot.docs.filter((d) =>
+        matchesEventTypeFilters(
+          ((d.data().eventType as BookingNotificationEventType) || 'booking.created'),
+          options,
+        ),
+      ).length;
     },
     enabled: !!businessId && !!recipientUserId,
   });

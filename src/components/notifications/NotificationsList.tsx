@@ -4,7 +4,10 @@ import { useState } from 'react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { useTranslations } from 'next-intl';
-import { BookingNotification } from '@/types/notifications';
+import {
+  BookingNotification,
+  BookingNotificationEventType,
+} from '@/types/notifications';
 import { useMarkNotificationRead, useNotifications } from '@/lib/queries/notifications';
 
 function formatNotificationTime(n: BookingNotification) {
@@ -21,18 +24,24 @@ export function NotificationsList({
   pageSize = 50,
   initialOnlyUnread = false,
   onMarkedRead,
+  includeEventTypes,
+  excludeEventTypes,
 }: {
   businessId: string;
   recipientUserId: string;
   pageSize?: number;
   initialOnlyUnread?: boolean;
   onMarkedRead?: () => void;
+  includeEventTypes?: BookingNotificationEventType[];
+  excludeEventTypes?: BookingNotificationEventType[];
 }) {
   const t = useTranslations('notifications');
   const [onlyUnread, setOnlyUnread] = useState(initialOnlyUnread);
   const { data: notifications, isLoading } = useNotifications(businessId, recipientUserId, {
     limit: pageSize,
     onlyUnread,
+    includeEventTypes,
+    excludeEventTypes,
   });
   const markRead = useMarkNotificationRead(businessId);
 

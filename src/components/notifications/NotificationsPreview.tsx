@@ -5,7 +5,10 @@ import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { useTranslations } from 'next-intl';
 import { useNotifications } from '@/lib/queries/notifications';
-import { BookingNotification } from '@/types/notifications';
+import {
+  BookingNotification,
+  BookingNotificationEventType,
+} from '@/types/notifications';
 
 function formatNotificationTime(n: BookingNotification) {
   const dt =
@@ -65,15 +68,21 @@ export function NotificationsPreview({
   recipientUserId,
   href,
   limit: max = 5,
+  includeEventTypes,
+  excludeEventTypes,
 }: {
   businessId: string;
   recipientUserId: string;
   href: string;
   limit?: number;
+  includeEventTypes?: BookingNotificationEventType[];
+  excludeEventTypes?: BookingNotificationEventType[];
 }) {
   const t = useTranslations('notifications');
   const { data: notifications, isLoading } = useNotifications(businessId, recipientUserId, {
     limit: max,
+    includeEventTypes,
+    excludeEventTypes,
   });
 
   return (
